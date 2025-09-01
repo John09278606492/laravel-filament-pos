@@ -9,13 +9,16 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Forms\Form;
 use Filament\Tables\Table;
+use Ysfkaya\FilamentPhoneInput\Forms\PhoneInput;
+use Ysfkaya\FilamentPhoneInput\PhoneInputNumberType;
+use Ysfkaya\FilamentPhoneInput\Tables\PhoneColumn;
 
 class SupplierResource extends Resource
 {
     protected static ?string $model = Supplier::class;
     protected static ?string $navigationIcon = 'heroicon-o-truck';
     protected static ?string $navigationGroup = 'Purchase Order Management';
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
     {
@@ -30,10 +33,10 @@ class SupplierResource extends Resource
                             ->email()
                             ->required()
                             ->maxLength(255),
-                        Forms\Components\TextInput::make('phone')
+                        PhoneInput::make('phone')
+                            ->strictMode()
                             ->required()
-                            ->tel()
-                            ->maxLength(255),
+                            ->defaultCountry('Philippines'),
                         Forms\Components\Textarea::make('address')
                             ->required()
                             ->maxLength(65535)
@@ -51,7 +54,8 @@ class SupplierResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('email')
                     ->searchable(),
-                Tables\Columns\TextColumn::make('phone')
+                PhoneColumn::make('phone')
+                    ->displayFormat(PhoneInputNumberType::NATIONAL)
                     ->searchable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
@@ -63,7 +67,12 @@ class SupplierResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->visible(function ($record) {
+                        return !(
+                            $record->purchaseOrders()->exists()
+                        );
+                    }),
             ])
             ->bulkActions([
                 Tables\Actions\DeleteBulkAction::make(),

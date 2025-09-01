@@ -45,6 +45,10 @@ class ListPurchaseOrders extends ListRecords
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'completed'))
                 ->badge(static::getModel()::where('status', 'completed')->count())
                 ->badgeColor('success'),
+            'returned' => Tab::make('Returned')
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'returned'))
+                ->badge(static::getModel()::where('status', 'returned')->count())
+                ->badgeColor('danger'),
         ];
     }
 }

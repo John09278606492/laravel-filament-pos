@@ -19,7 +19,7 @@ class CategoryResource extends Resource
 
     protected static ?string $navigationGroup = 'Inventory Management';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 5;
 
     public static function form(Form $form): Form
     {
@@ -84,7 +84,12 @@ class CategoryResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->visible(function ($record) {
+                        return !(
+                            $record->products()->exists()
+                        );
+                    }),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

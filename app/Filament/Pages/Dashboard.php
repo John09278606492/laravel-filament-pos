@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 
 class Dashboard extends BaseDashboard
 {
+    protected static ?int $navigationSort = 1;
     protected function getHeaderActions(): array
     {
         return [

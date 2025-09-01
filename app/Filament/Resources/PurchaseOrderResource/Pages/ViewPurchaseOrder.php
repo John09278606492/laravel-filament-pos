@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\PurchaseOrderResource\Pages;
 
 use App\Filament\Resources\PurchaseOrderResource;
+use App\Models\PurchaseOrderItem;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Infolists;
 use Filament\Infolists\Infolist;
+use Illuminate\Database\Eloquent\Model;
 
 class ViewPurchaseOrder extends ViewRecord
 {
@@ -20,7 +22,13 @@ class ViewPurchaseOrder extends ViewRecord
                         Infolists\Components\Grid::make(3)
                             ->schema([
                                 Infolists\Components\TextEntry::make('po_number')
-                                    ->label('PO Number'),
+                                    ->label('PO Number')
+                                    ->formatStateUsing(function ($record) {
+                                        return $record->status === 'returned'
+                                            ? $record->po_number . " / " . $record->returned_number
+                                            : $record->po_number;
+                                        
+                                    }),
                                 Infolists\Components\TextEntry::make('date')
                                     ->date(),
                                 Infolists\Components\TextEntry::make('status')
@@ -50,9 +58,23 @@ class ViewPurchaseOrder extends ViewRecord
                                 Infolists\Components\TextEntry::make('product.name')
                                     ->label('Product'),
                                 Infolists\Components\TextEntry::make('quantity')
-                                    ->label('Ordered Qty'),
+                                    ->label('Ordered Qty')
+                                    ->hiddenLabel(fn (Model $record) => $record->purchaseOrder->status === 'returned')
+                                    ->formatStateUsing(function ($record) {
+                                        return $record->purchaseOrder->status=== 'returned'
+                                            ? ''
+                                            : $record->received_quantity;
+                                        
+                                    }),
+
                                 Infolists\Components\TextEntry::make('received_quantity')
-                                    ->label('Received Qty'),
+                                ->label('Quantity') 
+                                ->formatStateUsing(function ($record) {
+                                    return $record->purchaseOrder->status=== 'returned'
+                                        ? 'Returned: ' . $record->quantity
+                                        : 'Received: ' .$record->received_quantity;
+                                    
+                                }),
                                 Infolists\Components\TextEntry::make('unit_price')
                                     ->money('PHP'),
                                 Infolists\Components\TextEntry::make('subtotal')

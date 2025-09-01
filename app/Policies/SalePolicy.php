@@ -34,7 +34,7 @@ class SalePolicy
     public function update(User $user, Sale $sale): bool
     {
         // Sales cannot be updated once created
-        return false;
+        return $user->hasAnyRole(['admin', 'cashier']);
     }
 
     public function delete(User $user, Sale $sale): bool

@@ -12,9 +12,9 @@ return [
     */
 
     'payment_methods' => [
-        'cash' => 'Cash',
-        'card' => 'Credit/Debit Card',
-        'gcash' => 'GCash',
+        'Cash' => 'Cash',
+        'Credit' => 'Credit',
+        'E-wallet' => 'E-wallet',
     ],
 
     'receipt' => [
@@ -33,6 +33,10 @@ return [
     'tax' => [
         'rate' => 0.12,
         'inclusive' => true,
+    ],
+
+    'credit' => [
+        'monthly_charge_percentage' => 5, // 5% monthly charge on credit purchases
     ],
 
     'inventory' => [

@@ -66,7 +66,7 @@
                         <div class="text-sm font-semibold mb-1">{{ $product->name }}</div>
                         <div class="flex justify-center">{!! $barcodes[$product->id] !!}</div>
                         <div class="text-xs mt-1">{{ $product->barcode }}</div>
-                        <div class="text-sm font-bold mt-1">₱{{ number_format($product->price, 2) }}</div>
+                        <div class="text-sm font-bold mt-1">₱{{ number_format($product->selling_price, 2) }}</div>
                     </div>
                 </div>
             @endforeach
@@ -76,7 +76,7 @@
                     <div class="text-sm font-semibold mb-1">{{ $product->name }}</div>
                     <div class="flex justify-center">{!! $barcode !!}</div>
                     <div class="text-xs mt-1">{{ $product->barcode }}</div>
-                    <div class="text-sm font-bold mt-1">₱{{ number_format($product->price, 2) }}</div>
+                    <div class="text-sm font-bold mt-1">₱{{ number_format($product->selling_price, 2) }}</div>
                 </div>
             </div>
         @endif

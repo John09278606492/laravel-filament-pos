@@ -27,7 +27,19 @@ class ViewCustomer extends ViewRecord
             ->schema([
                 Infolists\Components\Section::make('Customer Information')
                     ->schema([
-                        Infolists\Components\TextEntry::make('name'),
+                        Infolists\Components\TextEntry::make('name')
+                            ->label('Name')
+                            ->getStateUsing(function ($record) {
+                                if ($record->name !== null && $record->member_id === null) {
+                                    return $record->name;
+                                }
+
+                                if ($record->member_id !== null) {
+                                    return optional($record->member)->name ?? 'Member Name Not Found';
+                                }
+
+                                return 'No Name Available';
+                            }),
                     ]),
 
                 Infolists\Components\Section::make('Purchase Statistics')
@@ -35,25 +47,37 @@ class ViewCustomer extends ViewRecord
                         Infolists\Components\TextEntry::make('sales_count')
                             ->label('Total Orders')
                             ->state(function ($record) {
-                                return $record->sales()->count();
+                                return \App\Models\Sale::where(function ($query) use ($record) {
+                                    $query->where('customer_id', $record->id)
+                                        ->orWhere('member_id', $record->id);
+                                })->count();
                             }),
                         Infolists\Components\TextEntry::make('total_spent')
                             ->label('Total Spent')
                             ->money('PHP')
                             ->state(function ($record) {
-                                return $record->sales()->sum('total');
+                                return \App\Models\Sale::where(function ($query) use ($record) {
+                                    $query->where('customer_id', $record->id)
+                                        ->orWhere('member_id', $record->id);
+                                })->sum('total');
                             }),
                         Infolists\Components\TextEntry::make('average_order')
                             ->label('Average Order Value')
                             ->money('PHP')
                             ->state(function ($record) {
-                                return $record->sales()->avg('total') ?? 0;
+                                return \App\Models\Sale::where(function ($query) use ($record) {
+                                    $query->where('customer_id', $record->id)
+                                        ->orWhere('member_id', $record->id);
+                                })->avg('total');
                             }),
                         Infolists\Components\TextEntry::make('last_purchase')
                             ->label('Last Purchase')
                             ->date()
                             ->state(function ($record) {
-                                return $record->sales()->latest()->first()?->created_at;
+                                return \App\Models\Sale::where(function ($query) use ($record) {
+                                    $query->where('customer_id', $record->id)
+                                        ->orWhere('member_id', $record->id);
+                                })->latest()->first()?->created_at;
                             }),
                     ])
                     ->columns(2),
@@ -65,7 +89,10 @@ class ViewCustomer extends ViewRecord
                             ->schema([
                                 Infolists\Components\TextEntry::make('reference')
                                     ->label('Order Reference')
-                                    ->url(fn ($record) => route('filament.loon.resources.sales.view', $record))
+                                    ->url(function ($record) {
+                                        $sale = \App\Models\Sale::where('reference', $record->reference)->first();
+                                        return route('filament.loon.resources.sales.view', ['record' => $sale ? $sale->id : $record->id]);
+                                    })
                                     ->icon('heroicon-m-arrow-up-right')
                                     ->iconPosition(IconPosition::After),
                                 Infolists\Components\TextEntry::make('created_at')
@@ -76,10 +103,7 @@ class ViewCustomer extends ViewRecord
                                 Infolists\Components\TextEntry::make('status')
                                     ->badge(),
                             ])
-                            ->columns(4)
-                            ->state(function ($record) {
-                                return $record->sales()->latest()->take(5)->get();
-                            }),
+                            ->columns(4),
                     ]),
 
                 Infolists\Components\Section::make('Products Purchased')
@@ -88,10 +112,10 @@ class ViewCustomer extends ViewRecord
                             ->label(false)
                             ->state(function ($record) {
                                 try {
-                                    $saleIds = DB::table('sales')
-                                        ->where('customer_id', $record->id)
-                                        ->pluck('id')
-                                        ->toArray();
+                                    $saleIds = \App\Models\Sale::where(function ($query) use ($record) {
+                                        $query->where('customer_id', $record->id)
+                                            ->orWhere('member_id', $record->id);
+                                    })->pluck('id')->toArray();
 
                                     if (empty($saleIds)) {
                                         return 'No sales found for this customer.';
@@ -125,7 +149,7 @@ class ViewCustomer extends ViewRecord
                                     $result = [];
                                     foreach ($products as $name => $data) {
                                         $result[] = "<strong>{$name}</strong> - {$data['quantity']} units (₱".
-                                                   number_format($data['total'], 2).')';
+                                            number_format($data['total'], 2).')';
                                     }
 
                                     return implode('<br>', $result);

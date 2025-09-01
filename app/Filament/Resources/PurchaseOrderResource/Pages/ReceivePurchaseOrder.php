@@ -19,7 +19,7 @@ class ReceivePurchaseOrder extends Page implements HasForms
     protected static string $view = 'filament.resources.purchase-order-resource.pages.receive-purchase-order';
 
     public PurchaseOrder $record;
-    
+
     public $data = [];
 
     public function mount(PurchaseOrder $record): void
@@ -31,7 +31,7 @@ class ReceivePurchaseOrder extends Page implements HasForms
         foreach ($this->record->items as $item) {
             $remaining = $item->quantity - ($item->received_quantity ?? 0);
             if ($remaining > 0) {
-                $this->data["quantity_{$item->id}"] = 0;
+                $this->data["quantity_{$item->id}"] = 1; // 👈 change from 0 to 1
             }
         }
 
@@ -48,9 +48,10 @@ class ReceivePurchaseOrder extends Page implements HasForms
                     ->label($item->product->name)
                     ->numeric()
                     ->default(0)
-                    ->minValue(0)
+                    ->minValue(1) // 👈 Enforces minimum value of 1
                     ->maxValue($remaining)
                     ->required()
+                    ->rules(['required', 'integer', 'min:1', "max:{$remaining}"])
                     ->hint("Remaining: {$remaining} of {$item->quantity}");
             }
         }
@@ -64,40 +65,40 @@ class ReceivePurchaseOrder extends Page implements HasForms
     public function receive(): void
     {
         $data = $this->form->getState();
-        
+
         DB::beginTransaction();
-        
+
         try {
             $allReceived = true;
-            
+
             foreach ($data as $key => $quantity) {
                 if ($quantity > 0) {
                     $itemId = str_replace('quantity_', '', $key);
                     $item = $this->record->items()->with('product')->findOrFail($itemId);
-                    
+
                     $item->received_quantity = ($item->received_quantity ?? 0) + $quantity;
                     $item->save();
-                    
+
                     $item->product->increment('stock', $quantity);
-                    
+
                     if ($item->received_quantity < $item->quantity) {
                         $allReceived = false;
                     }
                 }
             }
-            
+
             $this->record->status = $allReceived ? 'completed' : 'partially_received';
             $this->record->save();
-            
+
             DB::commit();
-            
+
             Notification::make()
                 ->success()
                 ->title('Items received successfully')
                 ->send();
-            
+
             $this->redirect($this->getResource()::getUrl('index'));
-            
+
         } catch (\Exception $e) {
             DB::rollBack();
             Notification::make()

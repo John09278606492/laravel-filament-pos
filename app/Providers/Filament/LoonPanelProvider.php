@@ -5,9 +5,10 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Pos;
 use App\Filament\Resources\CategoryResource;
 use App\Filament\Resources\CustomerResource;
+use App\Filament\Resources\InventoryResource;
 use App\Filament\Resources\ProductResource;
 use App\Filament\Resources\SaleResource;
-use App\Filament\Widgets\InventoryStats;
+// use App\Filament\Widgets\InventoryStats;
 use App\Filament\Widgets\MonthlySalesChart;
 use App\Filament\Widgets\SalesChart;
 use App\Filament\Widgets\StatsOverview;
@@ -36,6 +37,7 @@ class LoonPanelProvider extends PanelProvider
             ->id('loon')
             ->path('loon')
             ->login()
+            ->topNavigation()
             ->colors([
                 'primary' => Color::Amber,
             ])
@@ -72,13 +74,14 @@ class LoonPanelProvider extends PanelProvider
             ->resources([
                 CategoryResource::class,
                 ProductResource::class,
+                InventoryResource::class,
                 CustomerResource::class,
                 SaleResource::class,
             ])
             ->maxContentWidth('full')
             ->widgets([
                 StatsOverview::class,
-                InventoryStats::class,
+                // InventoryStats::class, // Removed to avoid conflict with InventoryResource widget
                 SalesChart::class,
                 MonthlySalesChart::class,
             ]);

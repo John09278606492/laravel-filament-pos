@@ -108,20 +108,30 @@ class MonthlySalesChart extends ChartWidget
     {
         return 'line';
     }
+
     private function getMonthlyData(): array
     {
         $now = Carbon::now();
-        $startOfYear = Carbon::now()->startOfYear();
-        $endOfNow = Carbon::now()->endOfMonth();
+        $startOfYear = $now->copy()->startOfYear()->subYear(); // Include last year
 
-        // Get actual sales data
+        $driver = DB::getDriverName(); // Get the current DB driver
+
+        // Use the correct functions based on the driver
+        if ($driver === 'sqlite') {
+            $monthSelect = "strftime('%m', created_at)";
+            $yearSelect = "strftime('%Y', created_at)";
+        } else { // Assuming MySQL
+            $monthSelect = "MONTH(created_at)";
+            $yearSelect = "YEAR(created_at)";
+        }
+
         $monthlySales = DB::table('sales')
             ->select(
-                DB::raw('MONTH(created_at) as month'),
-                DB::raw('YEAR(created_at) as year'),
+                DB::raw("$monthSelect as month"),
+                DB::raw("$yearSelect as year"),
                 DB::raw('SUM(total) as total')
             )
-            ->where('created_at', '>=', $startOfYear->copy()->subYear())
+            ->where('created_at', '>=', $startOfYear)
             ->groupBy('year', 'month')
             ->orderBy('year')
             ->orderBy('month')
@@ -137,9 +147,9 @@ class MonthlySalesChart extends ChartWidget
         }
 
         foreach ($monthlySales as $sale) {
-            $monthIndex = $sale->month - 1;
+            $monthIndex = intval($sale->month) - 1;
 
-            if ($monthIndex >= 6) {
+            if ($monthIndex >= 6 || $monthIndex < 0) {
                 continue;
             }
 
@@ -150,17 +160,60 @@ class MonthlySalesChart extends ChartWidget
             }
         }
 
-        if (array_sum($thisYearData) == 0 && array_sum($lastYearData) == 0) {
-            $thisYearData = [8500, 11200, 9800, 15600, 16200, 14200];
-            $lastYearData = [7800, 8600, 9100, 12500, 14000, 13300];
-        }
-
         return [
             'labels' => $months,
             'thisYear' => $thisYearData,
             'lastYear' => $lastYearData,
         ];
     }
+
+//    private function getMonthlyData(): array
+//    {
+//        $now = Carbon::now();
+//        $startOfYear = Carbon::now()->startOfYear();
+//
+//        $monthlySales = DB::table('sales')
+//            ->select(
+//                DB::raw("strftime('%m', created_at) as month"),
+//                DB::raw("strftime('%Y', created_at) as year"),
+//                DB::raw('SUM(total) as total')
+//            )
+//            ->where('created_at', '>=', $startOfYear->copy()->subYear())
+//            ->groupBy('year', 'month')
+//            ->orderBy('year')
+//            ->orderBy('month')
+//            ->get();
+//
+//        $months = [];
+//        $thisYearData = array_fill(0, 6, 0);
+//        $lastYearData = array_fill(0, 6, 0);
+//
+//        for ($i = 0; $i < 6; $i++) {
+//            $month = Carbon::create(null, $i + 1, 1)->format('M');
+//            $months[] = $month;
+//        }
+//
+//        foreach ($monthlySales as $sale) {
+//            $monthIndex = intval($sale->month) - 1;
+//
+//            if ($monthIndex >= 6) {
+//                continue;
+//            }
+//
+//            if ($sale->year == $now->year) {
+//                $thisYearData[$monthIndex] = round($sale->total, 2);
+//            } elseif ($sale->year == $now->year - 1) {
+//                $lastYearData[$monthIndex] = round($sale->total, 2);
+//            }
+//        }
+//
+//        return [
+//            'labels' => $months,
+//            'thisYear' => $thisYearData,
+//            'lastYear' => $lastYearData,
+//        ];
+//    }
+
 
     public function getColumnSpan(): int|string|array
     {

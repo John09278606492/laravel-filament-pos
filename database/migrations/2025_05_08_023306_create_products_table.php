@@ -17,9 +17,13 @@ return new class extends Migration
             $table->string('barcode')->unique()->nullable();
             $table->text('description')->nullable();
             $table->foreignId('category_id')->constrained()->cascadeOnDelete();
-            $table->decimal('price', 10, 2);
-            $table->integer('stock')->default(0);
+//            $table->decimal('cost_price', 10, 2);
+            $table->foreignId('unit_id')->constrained()->cascadeOnDelete();
+            $table->decimal('selling_price', 10, 2);
+            $table->decimal('stock', 10, 2)->default(0);
+            $table->foreignId('product_type_id')->nullable()->constrained()->cascadeOnDelete();
             $table->boolean('is_active')->default(true);
+            $table->boolean('can_supply')->default(false);
             $table->timestamps();
         });
     }

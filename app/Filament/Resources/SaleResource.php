@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\SaleResource\Pages;
+use App\Http\Controllers\ReceiptPrintController;
 use App\Models\Product;
 use App\Models\Sale;
 use Filament\Forms;
@@ -10,6 +11,7 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Malzariey\FilamentDaterangepickerFilter\Filters\DateRangeFilter;
 
 class SaleResource extends Resource
 {
@@ -19,7 +21,7 @@ class SaleResource extends Resource
 
     protected static ?string $navigationGroup = 'Sales Management';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 9;
 
     public static function form(Form $form): Form
     {
@@ -128,6 +130,12 @@ class SaleResource extends Resource
                                     ->disabled()
                                     ->dehydrated()
                                     ->numeric(),
+                                Forms\Components\TextInput::make('monthly_charge')
+                                    ->prefix('₱')
+                                    ->disabled()
+                                    ->dehydrated()
+                                    ->numeric()
+                                    ->visible(fn ($record) => $record && $record->payment_method === 'Credit' && $record->status === 'credit'),
                                 Forms\Components\TextInput::make('payment_amount')
                                     ->prefix('₱')
                                     ->numeric()
@@ -146,21 +154,48 @@ class SaleResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->query(fn () => Sale::query()->with(['customer', 'member']))
+            ->defaultSort('created_at', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('reference')
                     ->searchable()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('customer.name')
-                    ->searchable()
+                Tables\Columns\TextColumn::make('customer_display')
+                    ->label('Customer')
+                    ->getStateUsing(function ($record) {
+                        if ($record->member_id) {
+                            return $record->member->name ?? 'Member';
+                        }
+
+                        if ($record->customer_id) {
+                            return $record->customer->name ?? 'Customer';
+                        }
+
+                        return 'Walk-in';
+                    })
+                    ->searchable(query: function (\Illuminate\Database\Eloquent\Builder $query, string $search): \Illuminate\Database\Eloquent\Builder {
+                        return $query
+                            ->when($search, fn ($query) =>
+                            $query
+                                ->whereHas('member', fn ($q) => $q->where('name', 'like', "%{$search}%"))
+                                ->orWhereHas('customer', fn ($q) => $q->where('name', 'like', "%{$search}%"))
+                            );
+                    })
                     ->sortable(),
                 Tables\Columns\TextColumn::make('total')
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')->money('PHP'))
                     ->money('PHP')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('monthly_charge')
+                    ->money('PHP')
+                    ->visible(fn ($record) => $record && $record->payment_method === 'Credit' && $record->status === 'credit')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('payment_method')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
+                        'credit' => 'warning',
                         'completed' => 'success',
                         'void' => 'danger',
                     }),
@@ -168,7 +203,8 @@ class SaleResource extends Resource
                     ->label('Cashier')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->dateTime('M d, Y - h:i a')
+                    ->label('Date & Time')
                     ->sortable(),
             ])
             ->filters([
@@ -177,15 +213,37 @@ class SaleResource extends Resource
                 Tables\Filters\SelectFilter::make('status')
                     ->options([
                         'completed' => 'Completed',
+                        'credit' => 'Credit',
                         'void' => 'Void',
                     ]),
+                DateRangeFilter::make('created_at')
+                    ->label('Date Range'),
             ])
             ->actions([
                 Tables\Actions\ViewAction::make(),
+                Tables\Actions\EditAction::make()
+                    ->label('Pay')
+                    ->visible(fn ($record) => $record->payment_method === 'Credit'),
                 Tables\Actions\Action::make('print')
                     ->icon('heroicon-m-printer')
-                    ->url(fn (Sale $record) => route('sales.print', $record))
-                    ->openUrlInNewTab(),
+                    ->action(function (Sale $record) {
+                        try {
+                            app(ReceiptPrintController::class)->print($record);
+                        } catch (\Exception $e) {
+                            return back()->with('error', 'Printing failed: ' . $e->getMessage());
+                        }
+
+                        \Filament\Notifications\Notification::make()
+                            ->title('Receipt printed')
+                            ->body('Receipt printed successfully.')
+                            ->success()
+                            ->send();
+
+                        return back()->with('success', 'Receipt printed successfully.');
+                    })
+                    ->requiresConfirmation()
+                    ->color('primary'),
+                Tables\Actions\DeleteAction::make()
             ])
             ->bulkActions([
                 //
@@ -204,6 +262,7 @@ class SaleResource extends Resource
         return [
             'index' => Pages\ListSales::route('/'),
             'create' => Pages\CreateSale::route('/create'),
+            'edit' => Pages\EditSale::route('/{record}/edit'),
             'view' => Pages\ViewSale::route('/{record}'),
         ];
     }

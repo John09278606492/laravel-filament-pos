@@ -15,8 +15,9 @@ class CustomerResource extends Resource
     protected static ?string $model = Customer::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
-
     protected static ?string $navigationGroup = 'Sales Management';
+
+    protected static ?int $navigationSort = 8;
 
     public static function form(Form $form): Form
     {
@@ -24,19 +25,19 @@ class CustomerResource extends Resource
             ->schema([
                 Forms\Components\TextInput::make('name')
                     ->required()
-                    ->maxLength(255)
-                    ->disabled(),
+                    ->maxLength(255),
+//                    ->disabled(),
                 Forms\Components\TextInput::make('email')
                     ->email()
-                    ->maxLength(255)
-                    ->disabled(),
+                    ->maxLength(255),
+//                    ->disabled(),
                 Forms\Components\TextInput::make('phone')
                     ->tel()
-                    ->maxLength(255)
-                    ->disabled(),
+                    ->maxLength(255),
+//                    ->disabled(),
                 Forms\Components\Textarea::make('address')
-                    ->maxLength(65535)
-                    ->disabled(),
+                    ->maxLength(65535),
+//                    ->disabled(),
             ]);
     }
 
@@ -45,6 +46,18 @@ class CustomerResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
+                    ->label('Name')
+                    ->getStateUsing(function ($record) {
+                        if ($record->name !== null && $record->member_id === null) {
+                            return $record->name;
+                        }
+
+                        if ($record->member_id !== null) {
+                            return optional($record->member)->name ?? 'Member Name Not Found';
+                        }
+
+                        return 'No Name Available';
+                    })
                     ->searchable(),
                 Tables\Columns\TextColumn::make('total_orders')
                     ->label('Total Orders')
@@ -74,7 +87,11 @@ class CustomerResource extends Resource
             ])
             ->actions([
                 Tables\Actions\ViewAction::make(),
+                Tables\Actions\DeleteAction::make(),
             ])
+//            ->headerActions([
+//                Tables\Actions\CreateAction::make(),
+//            ])
             ->bulkActions([
                 //
             ]);

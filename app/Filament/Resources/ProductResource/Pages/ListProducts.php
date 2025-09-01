@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProductResource\Pages;
 
 use App\Filament\Resources\ProductResource;
+use App\Models\ReceiptDetails;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Pages\ListRecords\Tab;
@@ -34,8 +35,16 @@ class ListProducts extends ListRecords
                 ->badge(static::getModel()::where('is_active', false)->count()),
 
             'low_stock' => Tab::make('Low Stock')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where('stock', '<=', config('pos.inventory.low_stock_threshold')))
-                ->badge(static::getModel()::where('stock', '<=', config('pos.inventory.low_stock_threshold'))->count())
+                ->modifyQueryUsing(function (Builder $query) {
+                    $threshold = ReceiptDetails::getDetails()->stock_threshold ?? 10;
+
+                    $query->where('stock', '<=', $threshold);
+                })
+                ->badge(function () {
+                    $threshold = ReceiptDetails::first()?->stock_threshold ?? 10;
+
+                    return static::getModel()::where('stock', '<=', $threshold)->count();
+                })
                 ->badgeColor('danger'),
         ];
     }

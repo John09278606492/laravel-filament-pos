@@ -54,7 +54,7 @@ class CreateSale extends CreateRecord
             'tax' => $tax,
             'total' => $total,
             'change' => $change,
-            'status' => 'completed',
+            'status' => 'Completed',
             'user_id' => auth()->id(),
         ]);
     }
